@@ -4,18 +4,13 @@
 
 **One stdio command → one authenticated URL → one successful tool call.** Keep localhost as the default. Add temporary HTTPS with `--public`.
 
-The [2,880-row matrix](CLIENT_COMPATIBILITY.md) has three real-client passes, all from [one localhost Codex CLI run](CODEX_E2E_RESULTS.json). Our next target is **one named remote client reading a file through Quick**, up from zero recorded. Stop there.
+**P0–P2 completed in 0.5.1.** The [client results](CLIENT_COMPATIBILITY.md) now record one verified public HTTPS client and one localhost client. The 2,880 generated combinations and their checker are gone.
 
 ## Completed in source
 
 1. [State loss](../src/upstream/retained.rs) now returns application code `1001` with a reason and a reset command. The previous `-32030` was inside [MCP’s reserved range](https://modelcontextprotocol.io/specification/2026-07-28/basic#error-codes). Failed calls are never replayed.
 2. Removed the hosted stub, managed hostnames, inherited authentication and skipped discovery. Registration saves the server definitions before reporting ready. The [read-only example](../README.md#run) shows the same two allowed tools in the CLI count and MCP discovery. See [migration guidance](USER_GUIDE.md#upgrading-from-04x).
-
-## Prove the remote path once
-
-Use a disposable folder, a file containing an unseen random value, and `--public` with Basic. In [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), select API key → Authorization (no prefix) and paste the full `Basic …` value. This configuration is documented. The connection remains unverified.
-
-Pass when Claude lists the folder and reads back the exact value. Record the actual revision and result, remove the connector and mount, and retain no secrets. Replace the generated matrix and its row-count check with one row per observed client flow. Keep protocol test results separate.
+3. Claude Code 2.1.358 used Basic over Quick with MCP `2026-07-28`, listed a disposable directory and read the exact unseen file contents. Claude.ai web stopped after `initialize` on that same URL. Revisit the web connector when [new evidence](https://github.com/anthropics/claude-ai-mcp/issues/1214) gives a reproducible fix.
 
 ## Scope against [MCP 2026-07-28](https://modelcontextprotocol.io/docs/2026-07-28/learn/versioning)
 

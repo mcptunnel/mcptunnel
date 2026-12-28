@@ -99,7 +99,9 @@ See [supported platforms and requirements](docs/USER_GUIDE.md#platform-requireme
 
 Choose **Streamable HTTP**, paste the complete MCP URL, and set the `Authorization` header to the printed `Basic …` value. Save it privately; credentials are shown only at creation.
 
-Local clients can use localhost. Remote services need the public HTTPS URL. See [client configurations](docs/CLIENT_COMPATIBILITY.md#copypaste-connection-configurations) for Codex, Claude Code, Cursor and other clients, including external OAuth. Codex CLI 0.146.0 has passed local Basic-authenticated discovery and a file read; other client/account flows remain unverified.
+**Verified over public HTTPS** with [Claude Code](docs/CLIENT_COMPATIBILITY.md#claude-code) and MCP `2026-07-28`. Ask it to list the full folder path on the server and read the listed file. The Claude.ai web connector stopped after initialization on the same URL.
+
+See [client configurations and observed results](docs/CLIENT_COMPATIBILITY.md) for Codex, Claude Code, Cursor and other clients.
 
 ## How it works
 

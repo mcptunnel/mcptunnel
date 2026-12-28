@@ -1,6 +1,6 @@
 # Engineering report
 
-Current pre-public status and evidence: [2026-10-22 readiness report](PUBLIC_READINESS.md). Earlier sections below retain dated modernization evidence.
+See [current client evidence](CLIENT_COMPATIBILITY.md) and [release notes](releases/v0.5.1.md). The [2026-10-22 audit](PUBLIC_READINESS.md) and the file lists below describe earlier versions. Version 0.5.1 removes the managed stub and generated matrix.
 
 ## Pre-public documentation check — 2026-10-22
 

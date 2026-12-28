@@ -76,7 +76,7 @@ mcptunnel stop readonly
 mcptunnel daemon stop --force
 ```
 
-Use the mount name printed by creation or `list` for management commands. `run` accepts the same options as the bare form. Deny rules override allow rules. `--hide-resources` and `--hide-prompts` block discovery and invocation; completion requests honor these policies too. Logs contain sanitized methods/statuses, not upstream stderr, credentials, request arguments, or tool output.
+Use the mount name printed by creation or `list` for management commands. `run` accepts the same options as the bare form. Deny rules override allow rules. `--hide-resources` and `--hide-prompts` block discovery and invocation; completion requests honor these policies too. Request log entries show the method, status and a supported MCP revision or `unknown`. Keep credentials private.
 
 An anonymous public endpoint requires both choices explicitly:
 
@@ -96,7 +96,7 @@ mcptunnel --public --path /private --auth oauth --oidc-issuer https://issuer.exa
 
 Configure your authorization server to issue **RS256 JWT access tokens** whose audience is the exact current full MCP URL. Issuer, subject, audience, expiration, not-before and scopes are validated. Discovery/JWKS uses HTTPS, bounded documents and issuer-scoped cached keys. Tokens never enter stdio parameters or environment variables.
 
-Protected-resource metadata is available at `/.well-known/oauth-protected-resource<path>`; for `/team/files`, use `/.well-known/oauth-protected-resource/team/files`. Your external authorization server owns PKCE, CIMD/registration, consent and refresh tokens. Signing/registration persistence is its responsibility. Tokens for a former Quick URL are rejected after a URL change. Opaque tokens, introspection, other signing algorithms, and an embedded login service are not implemented. Local JWT/HTTP checks pass; external browser authorization and account-backed connector flows remain NOT TESTED.
+Protected-resource metadata is available at `/.well-known/oauth-protected-resource<path>`; for `/team/files`, use `/.well-known/oauth-protected-resource/team/files`. Your external authorization server owns PKCE, CIMD/registration, consent and refresh tokens. Signing/registration persistence is its responsibility. Tokens for a former Quick URL are rejected after a URL change. Opaque tokens, introspection, other signing algorithms, and an embedded login service are not implemented. Local JWT/HTTP checks pass; the external OAuth login flow remains unverified.
 
 ## Independent hosting
 
@@ -184,6 +184,7 @@ The gateway passes the explicitly selected supported conformance subset. **Full 
 | 404 | Use the full mount URL; reinitialize an expired legacy session; check unsupported method names |
 | 405 / 406 / 415 | GET subscriptions are unsupported; POST accepts JSON plus SSE in Accept and requires application/json Content-Type |
 | 429 | Reduce active requests/sessions or review configured limits |
+| 503 after upgrading | Run `mcptunnel doctor <mount>`. Recreate mounts that lack saved definitions. |
 | Port occupied / path duplicated | Choose `--port` / `--path`; explicit conflicts never silently change your endpoint |
 | Missing provider URL | Run doctor/tunnel status; install cloudflared and check network access |
 | Upstream failure | Verify executable path, cwd/env and clean JSON-RPC stdout; run `doctor` |
@@ -202,7 +203,7 @@ cargo build --example fake_cloudflared
 node scripts/smoke-routing.mjs
 ```
 
-Tests include real HTTP/stdio processes, Windows IPC, process-tree cleanup, and the real 60-second timeout. Version 0.3.1 passed Linux/macOS/Windows CI: 66 Rust tests per platform, shared/multiple listener and public isolation checks, and 50 supported conformance scenarios. All five native targets passed real installation and Filesystem MCP checks; Unix targets also verified automatic persistent PATH in native shells. [Current verification and candidate checksums](INSTALLER_PATH_RESULTS.json) and [earlier routing/public Quick verification](LOCAL_ROUTING_RESULTS.json) are recorded. Each tagged release must repeat these checks and pass actual binary-installation and official Filesystem MCP checks on all five release targets before publication. Actual account-backed AI clients remain unverified.
+Tests include real HTTP/stdio processes, Windows IPC, process-tree cleanup, and the real 60-second timeout. Version 0.3.1 passed Linux/macOS/Windows CI: 66 Rust tests per platform, shared/multiple listener and public isolation checks, and 50 supported conformance scenarios. All five native targets passed real installation and Filesystem MCP checks; Unix targets also verified automatic persistent PATH in native shells. [Current verification and candidate checksums](INSTALLER_PATH_RESULTS.json) and [earlier routing/public Quick verification](LOCAL_ROUTING_RESULTS.json) are recorded. Each tagged release must repeat these checks and pass actual binary-installation and official Filesystem MCP checks on all five release targets before publication. See [observed client connections](CLIENT_COMPATIBILITY.md) for separate client results.
 
 Maintainers: see [release procedure and installer options](RELEASING.md).
 

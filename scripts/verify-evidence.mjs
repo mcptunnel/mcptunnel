@@ -2,8 +2,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-execFileSync(process.execPath, ['scripts/compatibility-matrix.mjs', '--check'], { stdio: 'inherit' });
 for (const evidenceFile of fs.readdirSync('docs').filter(f => /^CONFORMANCE.*_RESULTS\.json$/.test(f))) {
   const report = JSON.parse(fs.readFileSync(path.join('docs', evidenceFile), 'utf8'));
   assert.equal(report.conformanceCommit, 'c37eec888e1c6ff140af79987a40008548b7cc5f');

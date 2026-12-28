@@ -414,16 +414,16 @@ mod tests {
             })
             .unwrap();
         let state = Arc::new(AppState::new(config, registry, SessionConfig::default()));
+        let mount = state.mount_registry.get("oauth").unwrap().unwrap();
         if keep_alive {
-            let mount = state.mount_registry.get("oauth").unwrap().unwrap();
             state.retained.reset(mount.id, false).await;
-            let probe = crate::upstream::probe::probe_upstream(&mount.command, None, &[]).await;
-            assert!(probe.ok);
-            state
-                .mount_registry
-                .set_probe_result("oauth", &probe)
-                .unwrap();
         }
+        let probe = crate::upstream::probe::probe_upstream(&mount.command, None, &[]).await;
+        assert!(probe.ok);
+        state
+            .mount_registry
+            .set_probe_result("oauth", &probe)
+            .unwrap();
         let rsa = rsa::RsaPrivateKey::new(&mut rand::thread_rng(), 2048).unwrap();
         let encoding = jsonwebtoken::EncodingKey::from_rsa_pem(
             rsa.to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)

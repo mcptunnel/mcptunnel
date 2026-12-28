@@ -36,6 +36,13 @@ pub async fn handle_mcp(
         Ok(Some(m)) => m,
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
+    let Ok(_global_permit) = state.request_permits.clone().try_acquire_owned() else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
+    let owner = match crate::gateway::security::authorize(&state, &mount, request.headers()).await {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
     if !mount
         .last_probe_result
         .as_ref()
@@ -47,13 +54,6 @@ pub async fn handle_mcp(
         )
             .into_response();
     }
-    let Ok(_global_permit) = state.request_permits.clone().try_acquire_owned() else {
-        return StatusCode::TOO_MANY_REQUESTS.into_response();
-    };
-    let owner = match crate::gateway::security::authorize(&state, &mount, request.headers()).await {
-        Ok(p) => p,
-        Err(r) => return r,
-    };
     let principal = owner.legacy_principal();
     if request.method() == Method::GET {
         return (
@@ -175,6 +175,7 @@ pub async fn handle_mcp(
         }
     }
     let initialize = method == "initialize";
+    let mut revision = header_version.as_deref().or(meta_version);
     let mut _session_permit = None;
     if !modern && !initialize {
         let Some(ref sid) = sid else {
@@ -373,6 +374,7 @@ pub async fn handle_mcp(
             .as_str()
             .unwrap_or("2025-03-26")
             .to_owned();
+        revision = SUPPORTED.iter().copied().find(|v| *v == version);
         state
             .session_manager
             .bind(&session.session_id, principal, version)
@@ -408,7 +410,13 @@ pub async fn handle_mcp(
     state
         .append_log(
             &slug,
-            format!("method={method} status={}", response.status().as_u16()),
+            format!(
+                "method={method} status={} protocol={}",
+                response.status().as_u16(),
+                revision
+                    .filter(|v| SUPPORTED.contains(v))
+                    .unwrap_or("unknown")
+            ),
         )
         .await;
     // Hold admission permits until the body ends or the client disconnects, including SSE.
