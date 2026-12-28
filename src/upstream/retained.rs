@@ -92,7 +92,7 @@ impl Drop for Completion {
 
 pub fn state_lost(slug: &str, reason: &'static str) -> ErrorData {
     ErrorData::new(
-        ErrorCode(-32030),
+        ErrorCode(1001),
         "upstream state lost; explicitly reset the mount",
         Some(json!({"reason":reason,"action":format!("mcptunnel reset {slug}")})),
     )
@@ -590,12 +590,16 @@ mod tests {
                 .unwrap()["structuredContent"]["value"],
             2
         );
+        let lost = call(&lease, "crash", CancellationToken::new())
+            .await
+            .unwrap_err();
+        assert_eq!(lost.code, ErrorCode(1001));
         assert_eq!(
-            call(&lease, "crash", CancellationToken::new())
-                .await
-                .unwrap_err()
-                .code,
-            ErrorCode(-32030)
+            lost.data.unwrap(),
+            json!({
+                "reason": "upstream_crashed",
+                "action": format!("mcptunnel reset {}", mount.slug)
+            })
         );
         wait_lost(&lease).await;
         drop(lease);
@@ -610,7 +614,7 @@ mod tests {
         let hang = tokio::spawn(async move { call(&lease2, "hang", ct2).await });
         tokio::task::yield_now().await;
         ct.cancel();
-        assert_eq!(hang.await.unwrap().unwrap_err().code, ErrorCode(-32030));
+        assert_eq!(hang.await.unwrap().unwrap_err().code, ErrorCode(1001));
         wait_lost(&lease).await;
         assert!(matches!(
             *lease.entry.status.lock().unwrap(),

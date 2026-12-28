@@ -149,7 +149,7 @@ The existing client URL and Authorization configuration are sufficient. Modern r
 | Concurrency | One forwarded operation per context; a concurrent request receives HTTP 429. Other contexts can run independently. |
 | Resource bound | Retained contexts and legacy sessions share the configured per-mount limit (default 8) and global limit (256). Lost contexts occupy a slot until reset. |
 | Idle/hard lifetime | Existing `defaults.session_idle_ttl` (15m) and `session_hard_ttl` (12h) apply. Active calls are protected from idle expiry, but not the hard deadline. |
-| State loss | Expiry, crash, malformed/disconnected transport or uncertain cancellation/timeout closes the owned process. JSON-RPC error `-32030` includes a sanitized reason and reset command. No tool call is replayed. Ordinary tool/MCP errors retain the process. |
+| State loss | Expiry, crash, malformed/disconnected transport or uncertain cancellation/timeout closes the owned process. JSON-RPC error `1001` (formerly `-32030`, now reserved for MCP) includes a sanitized reason and reset command. No tool call is replayed. Ordinary tool/MCP errors retain the process. |
 | Reset | Local permission-restricted admin IPC only. Clears every retained owner on the named mount, keeping its URL, credentials and legacy sessions. The next valid operation starts fresh. |
 | Daemon restart | Restored retained mounts report `daemon_restarted` and require `mcptunnel reset <mount>` once. Old browser state cannot be recovered. |
 | Diagnostics | `inspect`/`doctor` expose counts, generation and sanitized status/loss reason. Doctor does not start a second copy of a retained server or reset it. |
