@@ -16,7 +16,7 @@ Use the manual CI input `full=true` only for explicitly requested full verificat
 |---|---|---|
 | x86_64-pc-windows-msvc | Windows Server 2022 x64 | Windows x64; ARM64 emulation |
 | x86_64-apple-darwin | macOS 15 Intel | macOS 15+ |
-| aarch64-apple-darwin | macOS 14 Apple Silicon | macOS 14+ |
+| aarch64-apple-darwin | macOS 15 Apple Silicon | macOS 14+ deployment target |
 | x86_64-unknown-linux-gnu | Ubuntu 22.04 x64 | glibc 2.35+, OpenSSL 3 |
 | aarch64-unknown-linux-gnu | Ubuntu 24.04 ARM64 | glibc 2.39+, OpenSSL 3 |
 

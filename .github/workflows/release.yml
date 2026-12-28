@@ -26,7 +26,7 @@ jobs:
             target: aarch64-unknown-linux-gnu
           - os: macos-15-intel
             target: x86_64-apple-darwin
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
           - os: windows-2022
             target: x86_64-pc-windows-msvc
@@ -45,6 +45,9 @@ jobs:
         shell: bash
         run: |
           node -e 'const fs=require("fs"); const version=fs.readFileSync("Cargo.toml","utf8").match(/^version = "([^"]+)"/m)[1]; if(process.env.GITHUB_REF_TYPE==="tag" && process.env.GITHUB_REF_NAME!=="v"+version) throw Error("Tag and package version differ"); fs.accessSync("docs/releases/v"+version+".md");'
+      - name: Preserve the Apple Silicon minimum OS
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: echo 'MACOSX_DEPLOYMENT_TARGET=14.0' >> "$GITHUB_ENV"
       - run: cargo build --locked --release --target ${{ matrix.target }}
       - run: node scripts/package-release.mjs ${{ matrix.target }}
       - name: Install fish for native PATH verification
