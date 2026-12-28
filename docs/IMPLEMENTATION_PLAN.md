@@ -1,26 +1,17 @@
 # mcptunnel roadmap
 
-Proposed 2026-12-27 · Baseline `bc7d35f` · 0.4.2 source, same Rust code as v0.4.0
+2026-12-27 · Baseline `bc7d35f` · 0.4.2 source, same Rust code as v0.4.0
 
 **One stdio command → one authenticated URL → one successful tool call.** Keep localhost as the default. Add temporary HTTPS with `--public`.
 
 The [2,880-row matrix](CLIENT_COMPATIBILITY.md) has three real-client passes, all from [one localhost Codex CLI run](CODEX_E2E_RESULTS.json). Our next target is **one named remote client reading a file through Quick**, up from zero recorded. Stop there.
 
-## Ship in this order
+## Completed in source
 
-### 1. Fix one protocol violation
+1. [State loss](../src/upstream/retained.rs) now returns application code `1001` with a reason and a reset command. The previous `-32030` was inside [MCP’s reserved range](https://modelcontextprotocol.io/specification/2026-07-28/basic#error-codes). Failed calls are never replayed.
+2. Removed the hosted stub, managed hostnames, inherited authentication and skipped discovery. Registration saves the server definitions before reporting ready. The [read-only example](../README.md#run) shows the same two allowed tools in the CLI count and MCP discovery. See [migration guidance](USER_GUIDE.md#upgrading-from-04x).
 
-[State loss](../src/upstream/retained.rs) returns `-32030` inside [MCP’s reserved range](https://modelcontextprotocol.io/specification/2026-07-28/basic#error-codes). Move it to an application code such as `1001` and document the change. The existing crash check should receive the new code, `data.reason` and a reset command. Never replay the failed tool call.
-
-Reproduced on installed v0.4.0 with Basic and `--keep-alive`. A 2026-07-28 HTTP client discovered the [2025-11-25 stdio fixture](../tests/fixtures/legacy.cjs), listed two allowed tools and got counter value 1 without a session header. Calling the fixture’s `crash` tool returned `-32030`.
-
-### 2. Cut the CLI down to working choices
-
-- Remove the [hosted-service stub](../src/tunnel/managed.rs), `--tunnel managed`, `--hostname` and `--auth inherit`. Reject obsolete configurations explicitly. Never silently switch exposure or authentication.
-- Retire `--probe lazy` and `--probe off` with migration guidance. [Both report ready without probing](../src/daemon/admin_api.rs). [Discovery and annotated header validation](../src/gateway/bridge.rs) depend on saved definitions. Probe at registration and mark ready only after saving.
-- Apply the existing tool policy to the CLI count. On a fresh [read-only example](../README.md#run), `list` should report two tools and `tools/list` should expose exactly `list_directory` and `read_text_file`.
-
-### 3. Prove the remote path once
+## Prove the remote path once
 
 Use a disposable folder, a file containing an unseen random value, and `--public` with Basic. In [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), select API key → Authorization (no prefix) and paste the full `Basic …` value. This configuration is documented. The connection remains unverified.
 

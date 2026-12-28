@@ -124,7 +124,7 @@ mcptunnel inspect <mount>
 mcptunnel reset <mount>  # resets retained state for every owner of this mount
 ```
 
-Reset keeps the URL and credentials and leaves legacy sessions unchanged. Anonymous/inherit auth cannot use keep-alive. `--public` can still add temporary HTTPS to an authenticated mount. This feature adds process continuity; optional interactive MCP features and Quick Tunnel SSE remain unsupported. [Full lifecycle contract](docs/USER_GUIDE.md#keep-upstream-state).
+Reset keeps the URL and credentials and leaves legacy sessions unchanged. Anonymous auth cannot use keep-alive. `--public` can still add temporary HTTPS to an authenticated mount. This feature adds process continuity; optional interactive MCP features and Quick Tunnel SSE remain unsupported. [Full lifecycle contract](docs/USER_GUIDE.md#keep-upstream-state).
 
 ## Choose your endpoint
 
@@ -159,7 +159,7 @@ Use the mount name printed at creation or by `list`. You can also allow or deny 
 | [Engineering report](docs/ENGINEERING_REPORT.md) | Test results, conformance gaps and security findings |
 | [Releases](docs/RELEASING.md) | Native targets, installers and maintainer procedure |
 
-Public Quick Tunnels are for development: URLs can change, SSE is unavailable, and uptime is not guaranteed. For a stable domain, use [your own HTTPS reverse proxy](docs/USER_GUIDE.md#independent-hosting). Managed hosting is unavailable. See [Cloudflare's Quick Tunnel documentation](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+Public Quick Tunnels are for development: URLs can change, SSE is unavailable, and uptime is not guaranteed. For a stable domain, use [your own HTTPS reverse proxy](docs/USER_GUIDE.md#independent-hosting). See [Cloudflare's Quick Tunnel documentation](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
 
 ## Contributing
 

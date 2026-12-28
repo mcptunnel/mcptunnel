@@ -23,8 +23,6 @@ pub async fn run_daemon(config: Config) -> crate::error::Result<()> {
             "gateway must bind a loopback address".into(),
         ));
     }
-    crate::tunnel::validate_selection(config.tunnel.default_mode, None)
-        .map_err(crate::error::McpTunnelError::CliUsage)?;
     if config.tunnel.default_mode == crate::config::TunnelMode::Quick
         && config.tunnel.external_origin.is_some()
     {
@@ -70,6 +68,8 @@ pub async fn run_daemon(config: Config) -> crate::error::Result<()> {
     let db = Arc::new(Mutex::new(conn));
 
     let mount_registry = MountRegistry::new(db.clone());
+    // Validate persisted access and routing before opening any listener.
+    mount_registry.list()?;
     let session_config = SessionConfig {
         idle_ttl: config.defaults.session_idle_ttl,
         hard_ttl: config.defaults.session_hard_ttl,
@@ -173,12 +173,20 @@ pub async fn run_daemon(config: Config) -> crate::error::Result<()> {
     let restore_state = state.clone();
     let restore_task = tokio::spawn(async move {
         let _registration = restore_state.registration.lock().await;
-        let mounts = restore_state.mount_registry.list().unwrap_or_default();
-        for mount in mounts {
+        for mount in restore_state.mount_registry.list().unwrap_or_default() {
             if restore_state.cancellation.is_cancelled() {
                 break;
             }
             let restored = async {
+                if !mount
+                    .last_probe_result
+                    .as_ref()
+                    .is_some_and(|probe| probe.ok)
+                {
+                    return Err(crate::error::McpTunnelError::CliUsage(
+                        "missing saved discovery data. Stop and recreate this mount".into(),
+                    ));
+                }
                 restore_state.ensure_listener(mount.port).await?;
                 if mount.tunnel_mode == crate::config::TunnelMode::Quick {
                     restore_state.ensure_public(mount.port).await?;

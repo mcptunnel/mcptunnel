@@ -33,6 +33,7 @@ pub struct TunnelConfig {
 #[serde(default)]
 pub struct DefaultsConfig {
     pub auth_mode: AuthModeConfig,
+    // Retain old eager configurations while rejecting lazy/off explicitly.
     pub probe_mode: ProbeMode,
     #[serde(with = "humantime_serde")]
     pub session_idle_ttl: Duration,
@@ -61,29 +62,26 @@ impl std::fmt::Display for UpstreamLifetime {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub enum TunnelMode {
     Quick,
-    Managed,
     Local,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
+#[value(rename_all = "lower")]
 #[serde(rename_all = "lowercase")]
 pub enum AuthModeConfig {
     Public,
     Basic,
-    Inherit,
     OAuth,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub enum ProbeMode {
     Eager,
-    Lazy,
-    Off,
 }
 
 impl Default for DaemonConfig {
@@ -133,17 +131,10 @@ impl Default for AuthModeConfig {
     }
 }
 
-impl Default for ProbeMode {
-    fn default() -> Self {
-        Self::Eager
-    }
-}
-
 impl std::fmt::Display for TunnelMode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Quick => write!(f, "quick"),
-            Self::Managed => write!(f, "managed"),
             Self::Local => write!(f, "local"),
         }
     }
@@ -154,7 +145,6 @@ impl std::fmt::Display for AuthModeConfig {
         match self {
             Self::Public => write!(f, "public"),
             Self::Basic => write!(f, "basic"),
-            Self::Inherit => write!(f, "inherit"),
             Self::OAuth => write!(f, "oauth"),
         }
     }
@@ -248,7 +238,7 @@ pub fn load_config() -> crate::error::Result<Config> {
         let contents = std::fs::read_to_string(&path)?;
         return toml::from_str(&contents).map_err(|_| {
             crate::error::McpTunnelError::CliUsage(format!(
-                "invalid configuration at {}; correct it before starting the gateway",
+                "invalid configuration at {}. Use local/quick, basic/oauth/public and remove retired probe_mode settings",
                 path.display()
             ))
         });
@@ -289,7 +279,7 @@ bind = "127.0.0.1:9999"
 auto_start = false
 
 [tunnel]
-default_mode = "managed"
+default_mode = "quick"
 cloudflared_path = "/usr/bin/cloudflared"
 
 [defaults]
@@ -301,7 +291,7 @@ max_sessions_per_mount = 4
         let config: Config = toml::from_str(toml_str).unwrap();
         assert_eq!(config.daemon.bind, "127.0.0.1:9999");
         assert!(!config.daemon.auto_start);
-        assert_eq!(config.tunnel.default_mode, TunnelMode::Managed);
+        assert_eq!(config.tunnel.default_mode, TunnelMode::Quick);
         assert_eq!(config.defaults.auth_mode, AuthModeConfig::OAuth);
         assert_eq!(config.defaults.session_idle_ttl, Duration::from_secs(1800));
         assert_eq!(config.defaults.session_hard_ttl, Duration::from_secs(21600));

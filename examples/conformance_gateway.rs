@@ -31,7 +31,6 @@ async fn main() -> anyhow::Result<()> {
         },
         cwd: None,
         tunnel_mode: TunnelMode::Local,
-        hostname: None,
         auth_mode: AuthModeConfig::Public,
         basic_credentials: None,
         oauth_config: None,

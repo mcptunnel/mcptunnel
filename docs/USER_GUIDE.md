@@ -112,7 +112,13 @@ external_origin = "https://mcp.your-domain.example"
 
 Point `MCPTUNNEL_CONFIG` at this file, restart the daemon, and create local mounts on that port. Route your HTTPS origin to the loopback bind, preserving Host/auth/MCP headers and disabling proxy buffering for SSE. Recreate mounts when changing their exposure. `MCPTUNNEL_STATE_DIR` optionally isolates state; otherwise `doctor` reports platform paths. Invalid configuration fails closed.
 
-Independent infrastructure is allowed by the MIT license and needs no mcptunnel account or plan. Quick mounts use only their temporary provider origin and reject hostname assignment. Official `--tunnel managed` fails with an unavailable-backend error: a local plan flag cannot prove paid entitlement. [Tunnel architecture and future server-side provision/renew/revoke boundary](TUNNEL_PLANS.md).
+A Quick URL is temporary. After a reconnect, copy the new URL and obtain a fresh OAuth token for that exact resource if needed.
+
+### Upgrading from 0.4.x
+
+Stop obsolete mounts using the previous binary before upgrading. Remove `--tunnel managed`, `--hostname` and `--auth inherit` from commands. Use local or Quick with Basic or external OAuth. Unsupported saved authentication or routing settings stop startup instead of changing exposure. Keep the default localhost mode for a stable reverse proxy.
+
+Remove `--probe lazy`, `--probe off` and their `defaults.probe_mode` equivalents. Recreate mounts without saved definitions. Registration now completes discovery and saves definitions before reporting ready. `list` counts allowed tools from that snapshot. Restart the daemon after upgrading when you are ready to lose any live process state.
 
 Cloudflare documents Quick Tunnels as development-only and without SSE. URLs change on restart/reconnect, clients need the replacement URL, and there is no uptime guarantee. The official Filesystem MCP example passed actual public Quick HTTPS checks with Basic auth, discovery, read/list and write denial on Windows. A newly announced URL can briefly precede DNS readiness. [Provider documentation](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
 
@@ -145,7 +151,7 @@ The existing client URL and Authorization configuration are sufficient. Modern r
 | Workspace | Immutable mount ID. Create a separate mount/path for independent workflows. |
 | Basic | All holders of the mount credentials share one retained context, including different clients. |
 | OAuth | Exact validated issuer + subject + canonical granted scope set. Token refresh with the same identity/scopes retains state; different scopes do not inherit it. Auth and per-tool scopes are checked for every call. |
-| Public/inherit auth | Retention is rejected. `--public` is a separate tunnel option and works with authenticated retention. |
+| Anonymous auth | Retention is rejected. `--public` is a separate tunnel option and works with authenticated retention. |
 | Concurrency | One forwarded operation per context; a concurrent request receives HTTP 429. Other contexts can run independently. |
 | Resource bound | Retained contexts and legacy sessions share the configured per-mount limit (default 8) and global limit (256). Lost contexts occupy a slot until reset. |
 | Idle/hard lifetime | Existing `defaults.session_idle_ttl` (15m) and `session_hard_ttl` (12h) apply. Active calls are protected from idle expiry, but not the hard deadline. |
@@ -180,7 +186,7 @@ The gateway passes the explicitly selected supported conformance subset. **Full 
 | 429 | Reduce active requests/sessions or review configured limits |
 | Port occupied / path duplicated | Choose `--port` / `--path`; explicit conflicts never silently change your endpoint |
 | Missing provider URL | Run doctor/tunnel status; install cloudflared and check network access |
-| Upstream failure | Verify executable path, cwd/env and clean JSON-RPC stdout; use eager probing or doctor |
+| Upstream failure | Verify executable path, cwd/env and clean JSON-RPC stdout; run `doctor` |
 | OAuth reconnect fails | Authorize for the replacement Quick resource URL; verify AS PKCE/CIMD/registration configuration |
 
 ## Verification and contributing

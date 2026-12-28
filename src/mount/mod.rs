@@ -32,8 +32,6 @@ impl MountRegistry {
                 "--keep-alive requires Basic or external OAuth authentication".into(),
             ));
         }
-        crate::tunnel::validate_selection(params.tunnel_mode, params.hostname.as_deref())
-            .map_err(McpTunnelError::CliUsage)?;
         let conn = self
             .db
             .lock()
@@ -94,13 +92,14 @@ impl MountRegistry {
             params.basic_credentials
         };
 
-        if params.auth_mode == AuthModeConfig::Inherit
-            || (params.auth_mode == AuthModeConfig::OAuth
-                && params.oauth_config.as_ref().is_none_or(|c| {
-                    c.builtin || crate::auth::oauth::validate_https_url(&c.issuer).is_err()
-                }))
+        if params.auth_mode == AuthModeConfig::OAuth
+            && params.oauth_config.as_ref().is_none_or(|c| {
+                c.builtin || crate::auth::oauth::validate_https_url(&c.issuer).is_err()
+            })
         {
-            return Err(McpTunnelError::CliUsage("choose basic, public or OAuth with an external HTTPS issuer; builtin and inherit authentication are disabled".into()));
+            return Err(McpTunnelError::CliUsage(
+                "OAuth requires an external HTTPS issuer".into(),
+            ));
         }
         let oauth_config = params.oauth_config;
 
@@ -119,7 +118,6 @@ impl MountRegistry {
             oauth_config,
             policy: params.policy,
             tunnel_mode: params.tunnel_mode,
-            hostname: params.hostname,
             status: MountStatus::Starting,
             created_at: now,
             updated_at: now,

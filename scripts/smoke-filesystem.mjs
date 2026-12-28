@@ -39,8 +39,11 @@ try {
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   const command = !npx ? [process.execPath, upstream, directory] : ['npx', '-y', '@modelcontextprotocol/server-filesystem@2026.8.31', directory];
-  const created = JSON.parse(cli([...(quick ? ['--public'] : []), '--path', '/filesystem', '--probe', 'eager', '--allow-tool', 'read_text_file', '--allow-tool', 'list_directory', '--json', '--', ...command]));
+  const created = JSON.parse(cli([...(quick ? ['--public'] : []), '--path', '/filesystem', '--allow-tool', 'read_text_file', '--allow-tool', 'list_directory', '--json', '--', ...command]));
   const { username, password } = created.mount.basic_credentials;
+  const [summary] = JSON.parse(cli(['list', '--json'])).mounts;
+  assert.equal(summary.status, 'ready');
+  assert.equal(summary.tools, 2, 'CLI count must reflect the same allowlist as tools/list');
   const url = created.mount.url;
   if (npx) assert.equal(created.mount.slug, 'filesystem');
   if (quick) assert.match(url, /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/filesystem$/);

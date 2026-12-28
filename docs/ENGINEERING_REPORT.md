@@ -138,19 +138,7 @@ The runner waits for probe/readiness, uses port 43123, writes timestamped raw re
 
 Live public Quick connectivity passed the actual Filesystem MCP checks described above; live reconnect/client URL replacement remains untested. An independent HTTPS reverse proxy, external AS TLS discovery/key rotation/browser PKCE/CIMD/DCR/refresh and OpenAI API billing were not exercised. Linux/macOS/Windows CI passed after the authorized push. Windows cross-user named-pipe ACL behavior remains untested.
 
-Managed hosting requires a trusted service that authenticates accounts, verifies paid entitlement, records hostname ownership, provisions routes, renews expiring leases and revokes routing. No such service exists here. `ManagedProvisioner` is a fail-closed future boundary; local config cannot enable managed provisioning. Entitlement loss and real provider revocation require hosted tests before enabling it. Independent MIT hosting remains available without an account.
-
-## Current classification
-
-The authoritative workboard is [td#596](https://tdtd.dev/596). Historical broad QA suggestions are not new release gates.
-
-| Category | Work | Tracking |
-|---|---|---|
-| Now — corrected | Reproducible first connection, truthful capability docs, pinned Rust toolchain, authenticated legacy cancellation, actionable public DNS/HTTP diagnostics | td#597–td#602 |
-| Now — verify | One actual Codex connection, supported JWT/hosting boundary, final local native candidate | td#603–td#605; [current results](PUBLIC_READINESS.md) |
-| Release operation — not started | Public destination/visibility decision, explicitly authorized release Actions, and a public download/install check after publication | [td#606](https://tdtd.dev/606) |
-| Future | Optional modern state continuity and interactive features; catalog refresh/workload optimization; additional named-client/hosting/platform evidence | td#607–td#610 |
-| Future — revenue | Trusted managed hostname provisioning, billing/plans/operational entitlement lifecycle | td#611–td#612 |
+For current scope and client verification, see the [roadmap](IMPLEMENTATION_PLAN.md) and [client evidence](CLIENT_COMPATIBILITY.md).
 
 No claim is made for JSON-response abort coverage, external browser OAuth, live reconnect, every client or every platform at the current source revision. Full conformance still has unsupported-feature failures. The published scope remains synchronous stdio-to-HTTP operations with the documented limits.
 

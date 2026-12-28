@@ -23,7 +23,6 @@ pub struct MountRecord {
     pub oauth_config: Option<OAuthMountConfig>,
     pub policy: PolicyConfig,
     pub tunnel_mode: TunnelMode,
-    pub hostname: Option<String>,
     pub status: MountStatus,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -49,10 +48,6 @@ pub struct OAuthMountConfig {
     /// Whether this mount uses the built-in OAuth AS (true) or an external one (false).
     #[serde(default)]
     pub builtin: bool,
-    /// Username for built-in OAuth AS login.
-    pub builtin_user: Option<String>,
-    /// Password for built-in OAuth AS login.
-    pub builtin_password: Option<String>,
 }
 
 /// Mount status.
@@ -104,7 +99,6 @@ pub struct MountCreateParams {
     pub command: CommandConfig,
     pub cwd: Option<String>,
     pub tunnel_mode: TunnelMode,
-    pub hostname: Option<String>,
     pub auth_mode: AuthModeConfig,
     pub basic_credentials: Option<BasicAuthCredentials>,
     pub oauth_config: Option<OAuthMountConfig>,

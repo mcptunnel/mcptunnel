@@ -61,13 +61,4 @@ SHA-256: `e903dea83615cc068909f39fb41d661a867d70a38d3714072f7238c61f41cd2f`.
 
 This candidate is local, unsigned and unpublished. Its checksum identifies the tested archive, not an independent publisher signature. Redacted local execution logs are under `target/td-public-readiness/`.
 
-## Future: separate backlog
-
-| Category | Work | Task |
-|---|---|---|
-| Future | Modern stateful continuity with explicit principal/session ownership | [td#607](https://tdtd.dev/607) |
-| Future | Interactive MRTR, sampling/elicitation, Tasks, subscriptions/replay, Apps | [td#608](https://tdtd.dev/608) |
-| Future | Catalog refresh and workload-driven performance work | [td#609](https://tdtd.dev/609) |
-| Future | Additional named-client/hosting/platform evidence for concrete support claims | [td#610](https://tdtd.dev/610) |
-| Future — revenue | Trusted stable-hostname provisioning, ownership, renewal/revocation | [td#611](https://tdtd.dev/611) |
-| Future — revenue | Accounts, entitlements, billing/plans and hosted operations | [td#612](https://tdtd.dev/612) |
+See the [current roadmap](IMPLEMENTATION_PLAN.md) for subsequent work.

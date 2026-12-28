@@ -400,7 +400,6 @@ mod tests {
                 },
                 cwd: None,
                 tunnel_mode: TunnelMode::Local,
-                hostname: None,
                 auth_mode: AuthModeConfig::OAuth,
                 basic_credentials: None,
                 oauth_config: Some(OAuthMountConfig {
@@ -409,8 +408,6 @@ mod tests {
                     default_scopes: vec!["read".into()],
                     per_tool_scopes: HashMap::from([("echo".into(), vec!["write".into()])]),
                     builtin: false,
-                    builtin_user: None,
-                    builtin_password: None,
                 }),
                 policy: PolicyConfig::default(),
                 env_vars: vec![],

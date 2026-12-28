@@ -110,7 +110,7 @@ pub fn insert_mount(conn: &Connection, record: &MountRecord) -> SqlResult<()> {
             record.oauth_config.as_ref().map(|c| serde_json::to_string(c).unwrap_or_default()),
             serde_json::to_string(&record.policy).unwrap_or_default(),
             record.tunnel_mode.to_string(),
-            record.hostname,
+            None::<String>, // Legacy hostname column.
             record.status.to_string(),
             record.created_at.to_rfc3339(),
             record.updated_at.to_rfc3339(),
@@ -171,15 +171,16 @@ pub fn update_probe_result(
     slug: &str,
     probe: &super::types::ProbeResult,
 ) -> SqlResult<()> {
-    conn.execute(
-        "UPDATE mounts SET last_probe_at = ?1, last_probe_json = ?2, updated_at = ?3 WHERE slug = ?4",
-        params![
-            chrono::Utc::now().to_rfc3339(),
-            serde_json::to_string(probe).unwrap_or_default(),
-            chrono::Utc::now().to_rfc3339(),
-            slug,
-        ],
+    let json = serde_json::to_string(probe)
+        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
+    let changed = conn.execute(
+        "UPDATE mounts SET last_probe_at = ?1, last_probe_json = ?2, updated_at = ?1,
+         status = CASE WHEN status = 'starting' THEN 'ready' ELSE status END WHERE slug = ?3",
+        params![chrono::Utc::now().to_rfc3339(), json, slug],
     )?;
+    if changed == 0 {
+        return Err(rusqlite::Error::QueryReturnedNoRows);
+    }
     Ok(())
 }
 
@@ -216,8 +217,19 @@ fn row_to_mount(row: &rusqlite::Row) -> SqlResult<MountRecord> {
     let env_json: String = row.get(15).unwrap_or_else(|_| "[]".to_string());
     let basic_creds_json: Option<String> = row.get(16).ok().unwrap_or(None);
 
-    let auth_mode_str: String = row.get(5).unwrap_or_else(|_| "public".to_string());
-    let tunnel_mode_str: String = row.get(8).unwrap_or_else(|_| "quick".to_string());
+    let auth_mode_str: String = row.get(5)?;
+    let tunnel_mode_str: String = row.get(8)?;
+    let obsolete = |column| {
+        let message = "unsupported saved auth, tunnel or hostname. Remove the mount with the previous version before upgrading";
+        rusqlite::Error::FromSqlConversionFailure(
+            column,
+            rusqlite::types::Type::Text,
+            message.into(),
+        )
+    };
+    if row.get::<_, Option<String>>(9)?.is_some() {
+        return Err(obsolete(9));
+    }
     let status_str: String = row.get(10).unwrap_or_else(|_| "starting".to_string());
     let created_str: String = row.get(11).unwrap_or_default();
     let updated_str: String = row.get(12).unwrap_or_default();
@@ -237,20 +249,19 @@ fn row_to_mount(row: &rusqlite::Row) -> SqlResult<MountRecord> {
         cwd: row.get(4).ok().unwrap_or(None),
         auth_mode: match auth_mode_str.as_str() {
             "basic" => AuthModeConfig::Basic,
-            "inherit" => AuthModeConfig::Inherit,
+            "public" => AuthModeConfig::Public,
             "oauth" => AuthModeConfig::OAuth,
-            _ => AuthModeConfig::Public,
+            _ => return Err(obsolete(5)),
         },
         basic_credentials: basic_creds_json
             .and_then(|j| serde_json::from_str::<BasicAuthCredentials>(&j).ok()),
         oauth_config: oauth_json.and_then(|j| serde_json::from_str(&j).ok()),
         policy: serde_json::from_str(&policy_json).unwrap_or_default(),
         tunnel_mode: match tunnel_mode_str.as_str() {
-            "managed" => crate::config::TunnelMode::Managed,
+            "quick" => crate::config::TunnelMode::Quick,
             "local" => crate::config::TunnelMode::Local,
-            _ => crate::config::TunnelMode::Quick,
+            _ => return Err(obsolete(8)),
         },
-        hostname: row.get(9).ok().unwrap_or(None),
         status: match status_str.as_str() {
             "ready" => MountStatus::Ready,
             "degraded" => MountStatus::Degraded,
@@ -303,7 +314,6 @@ mod tests {
             oauth_config: None,
             policy: PolicyConfig::default(),
             tunnel_mode: crate::config::TunnelMode::Quick,
-            hostname: None,
             status: MountStatus::Ready,
             created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),

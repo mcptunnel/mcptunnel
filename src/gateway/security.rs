@@ -95,30 +95,74 @@ pub async fn authorize(
     let header = headers.get("authorization").and_then(|v| v.to_str().ok());
     match mount.auth_mode {
         AuthModeConfig::Public => Ok(AuthenticatedOwner::Public),
-        AuthModeConfig::Inherit => Err((StatusCode::SERVICE_UNAVAILABLE, "inherit auth cannot authenticate stdio; recreate with basic, oauth or explicit public mode").into_response()),
         AuthModeConfig::Basic => {
-            let Some(creds) = &mount.basic_credentials else { return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()); };
+            let Some(creds) = &mount.basic_credentials else {
+                return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
+            };
             crate::auth::basic::validate_basic_auth(header, creds).map_err(|_| {
-                (StatusCode::UNAUTHORIZED, [("www-authenticate", "Basic realm=\"mcptunnel\", charset=\"UTF-8\"")], Json(json!({"error":"authentication required"}))).into_response()
+                (
+                    StatusCode::UNAUTHORIZED,
+                    [(
+                        "www-authenticate",
+                        "Basic realm=\"mcptunnel\", charset=\"UTF-8\"",
+                    )],
+                    Json(json!({"error":"authentication required"})),
+                )
+                    .into_response()
             })?;
             Ok(AuthenticatedOwner::Basic(mount.id))
         }
         AuthModeConfig::OAuth => {
-            let Some(config) = &mount.oauth_config else { return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()); };
-            if config.builtin { return Err((StatusCode::SERVICE_UNAVAILABLE, "built-in OAuth is disabled; configure --oidc-issuer with an external authorization server").into_response()); }
+            let Some(config) = &mount.oauth_config else {
+                return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
+            };
+            if config.builtin {
+                return Err((StatusCode::SERVICE_UNAVAILABLE, "built-in OAuth is disabled; configure --oidc-issuer with an external authorization server").into_response());
+            }
             let resource = state.public_url(&mount.slug).await;
-            let oauth = crate::auth::types::OAuthConfig { issuer: config.issuer.clone(), authorization_servers: config.authorization_servers.clone(), default_scopes: config.default_scopes.clone(), audience: Some(resource) };
+            let oauth = crate::auth::types::OAuthConfig {
+                issuer: config.issuer.clone(),
+                authorization_servers: config.authorization_servers.clone(),
+                default_scopes: config.default_scopes.clone(),
+                audience: Some(resource),
+            };
             let metadata = state.metadata_url(mount).await;
-            let challenge = crate::auth::oauth::build_www_authenticate(&metadata, &config.default_scopes);
-            let claims = crate::auth::oauth::validate_bearer_token_with_cache(header, &oauth, &state.jwks_cache).await.map_err(|_| {
-                (StatusCode::UNAUTHORIZED, [("www-authenticate", challenge)], Json(json!({"error":"invalid or missing access token"}))).into_response()
+            let challenge =
+                crate::auth::oauth::build_www_authenticate(&metadata, &config.default_scopes);
+            let claims = crate::auth::oauth::validate_bearer_token_with_cache(
+                header,
+                &oauth,
+                &state.jwks_cache,
+            )
+            .await
+            .map_err(|_| {
+                (
+                    StatusCode::UNAUTHORIZED,
+                    [("www-authenticate", challenge)],
+                    Json(json!({"error":"invalid or missing access token"})),
+                )
+                    .into_response()
             })?;
             if !crate::auth::oauth::check_scopes(&claims, &config.default_scopes) {
-                return Err((StatusCode::FORBIDDEN, [("www-authenticate", "Bearer error=\"insufficient_scope\"")], Json(json!({"error":"insufficient_scope"}))).into_response());
+                return Err((
+                    StatusCode::FORBIDDEN,
+                    [("www-authenticate", "Bearer error=\"insufficient_scope\"")],
+                    Json(json!({"error":"insufficient_scope"})),
+                )
+                    .into_response());
             }
-            let sub = claims.subject.filter(|s| !s.is_empty()).ok_or_else(|| StatusCode::UNAUTHORIZED.into_response())?;
-            let mut scopes = claims.scopes; scopes.sort(); scopes.dedup();
-            Ok(AuthenticatedOwner::OAuth { issuer: config.issuer.clone(), subject: sub, scopes })
+            let sub = claims
+                .subject
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| StatusCode::UNAUTHORIZED.into_response())?;
+            let mut scopes = claims.scopes;
+            scopes.sort();
+            scopes.dedup();
+            Ok(AuthenticatedOwner::OAuth {
+                issuer: config.issuer.clone(),
+                subject: sub,
+                scopes,
+            })
         }
     }
 }

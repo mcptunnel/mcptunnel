@@ -136,7 +136,6 @@ impl AppState {
                     .filter(|_| mount.port == self.default_port())
                     .unwrap_or_else(|| format!("http://localhost:{}", mount.port)),
             ),
-            crate::config::TunnelMode::Managed => None,
         }
     }
 

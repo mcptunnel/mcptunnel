@@ -62,7 +62,6 @@ async fn server_options(
                 },
                 cwd: None,
                 tunnel_mode: mode,
-                hostname: None,
                 auth_mode: auth,
                 basic_credentials: None,
                 oauth_config: None,
@@ -864,7 +863,6 @@ async fn modern_keep_alive_continues_and_default_isolates() {
         command: original.command.clone(),
         cwd: None,
         tunnel_mode: original.tunnel_mode,
-        hostname: None,
         auth_mode: AuthModeConfig::Basic,
         basic_credentials: Some(creds.clone()),
         oauth_config: None,
@@ -877,16 +875,14 @@ async fn modern_keep_alive_continues_and_default_isolates() {
             events.to_string_lossy().into_owned(),
         )],
     };
-    for auth in [AuthModeConfig::Public, AuthModeConfig::Inherit] {
-        assert!(s
-            .state
-            .mount_registry
-            .create(MountCreateParams {
-                auth_mode: auth,
-                ..params.clone()
-            })
-            .is_err());
-    }
+    assert!(s
+        .state
+        .mount_registry
+        .create(MountCreateParams {
+            auth_mode: AuthModeConfig::Public,
+            ..params.clone()
+        })
+        .is_err());
     let retained = s.state.mount_registry.create(params.clone()).unwrap();
     let other = s
         .state

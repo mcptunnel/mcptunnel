@@ -92,7 +92,7 @@ try {
   const collision = create(['--auth','public']);
   assert.equal(inferred.path, '/legacy');
   assert.equal(collision.path, '/legacy-2');
-  const duplicate = cliResult(['--path','/team/private','--probe','off','--',...command]);
+  const duplicate = cliResult(['--path','/team/private','--',...command]);
   assert.equal(duplicate.status, 2);
   assert.match(duplicate.stderr, /already registered/);
   const alternate = create(['--port',String(otherPort),'--path','/team/private','--auth','public']);
@@ -110,7 +110,7 @@ try {
   assert.equal((await wire(local.url,{headers:{Origin:'https://evil.example'}})).status,403);
   const occupied = await reserve();
   try {
-    const failed = cliResult(['--port',String(occupied.address().port),'--path','/occupied','--probe','off','--',...command]);
+    const failed = cliResult(['--port',String(occupied.address().port),'--path','/occupied','--',...command]);
     assert.equal(failed.status,2);
     assert.match(failed.stderr,/choose another --port/);
     assert(!cli(['list','--json']).mounts.some(m => m.path === '/occupied'));
@@ -167,7 +167,7 @@ try {
   await stop();
   fs.writeFileSync(config,'[daemon]\nbind="127.0.0.1:' + port + '"\n[tunnel]\ncloudflared_path=' + JSON.stringify(path.join(temp,'missing-cloudflared')) + '\n');
   await start();
-  const failedPublic = cliResult(['--public','--path','/failed-public','--probe','off','--',...command]);
+  const failedPublic = cliResult(['--public','--path','/failed-public','--',...command]);
   assert.notEqual(failedPublic.status,0);
   assert.deepEqual(cli(['list','--json']).mounts,[],'Provider failure must roll back registration');
   assert.deepEqual(cli(['daemon','status','--json']).listeners,[],'Provider failure must close its unused listeners');

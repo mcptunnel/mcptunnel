@@ -16,7 +16,7 @@ pub struct Cli {
     pub run: RunOptions,
 
     /// Command to run as an MCP server (when no subcommand is given).
-    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+    #[arg(trailing_var_arg = true)]
     pub args: Vec<String>,
 }
 
@@ -135,17 +135,13 @@ pub struct RunOptions {
     #[arg(long, value_name = "KEY=VALUE")]
     pub env: Vec<String>,
 
-    /// Tunnel mode.
-    #[arg(long, value_parser = ["quick", "managed", "local"])]
-    pub tunnel: Option<String>,
+    /// Select a local listener or a temporary Quick Tunnel.
+    #[arg(long, value_enum)]
+    pub tunnel: Option<crate::config::TunnelMode>,
 
-    /// Managed mode hostname.
-    #[arg(long)]
-    pub hostname: Option<String>,
-
-    /// Auth mode.
-    #[arg(long, value_parser = ["public", "basic", "inherit", "oauth"])]
-    pub auth: Option<String>,
+    /// Authentication (public disables authentication).
+    #[arg(long, value_enum)]
+    pub auth: Option<crate::config::AuthModeConfig>,
 
     /// Default scopes for OAuth mode.
     #[arg(long)]
@@ -171,9 +167,9 @@ pub struct RunOptions {
     #[arg(long)]
     pub hide_prompts: bool,
 
-    /// Probe behavior.
-    #[arg(long, value_parser = ["eager", "lazy", "off"])]
-    pub probe: Option<String>,
+    // Compatibility for explicit eager mode. All new registrations probe.
+    #[arg(long, value_enum, hide = true)]
+    pub probe: Option<crate::config::ProbeMode>,
 
     /// Output as JSON.
     #[arg(long)]
@@ -255,6 +251,11 @@ mod tests {
         ])
         .unwrap();
         assert!(matches!(cli.command, Some(Commands::Run(args)) if args.options.public));
+        for removed in [["--probe", "off"], ["--hostname", "stable.example"]] {
+            assert!(
+                Cli::try_parse_from(["mcptunnel", removed[0], removed[1], "--", "node"]).is_err()
+            );
+        }
         for port in ["0", "65536", "-1"] {
             assert!(
                 Cli::try_parse_from(["mcptunnel", "--port", port, "--", "node", "server.js"])

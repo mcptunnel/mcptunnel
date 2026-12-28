@@ -36,10 +36,14 @@ pub async fn handle_mcp(
         Ok(Some(m)) => m,
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
-    if mount.tunnel_mode == crate::config::TunnelMode::Managed {
+    if !mount
+        .last_probe_result
+        .as_ref()
+        .is_some_and(|probe| probe.ok)
+    {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
-            "managed provisioning is not implemented",
+            "mount discovery incomplete",
         )
             .into_response();
     }

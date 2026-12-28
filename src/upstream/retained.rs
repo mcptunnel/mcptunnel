@@ -460,7 +460,6 @@ mod tests {
                 },
                 cwd: None,
                 tunnel_mode: TunnelMode::Local,
-                hostname: None,
                 auth_mode: AuthModeConfig::Basic,
                 basic_credentials: None,
                 oauth_config: None,

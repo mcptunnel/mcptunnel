@@ -4,7 +4,7 @@ use std::io::{BufRead, Write};
 use std::os::windows::process::CommandExt;
 
 use crate::cli::{Cli, Commands, DaemonCommand, RunArgs, TunnelCommand};
-use crate::config::{load_config, Config};
+use crate::config::{load_config, AuthModeConfig, Config, TunnelMode};
 use crate::daemon::admin_api::{AdminRequest, AdminResponse, MountCreateRequest};
 use crate::error::exit_codes;
 
@@ -61,13 +61,7 @@ async fn handle_run(config: &Config, args: RunArgs) -> i32 {
     let is_json = args.json;
     let keep_alive = args.keep_alive;
     if keep_alive {
-        if matches!(args.auth.as_deref(), Some("public" | "inherit"))
-            || (args.auth.is_none()
-                && !matches!(
-                    config.defaults.auth_mode,
-                    crate::config::AuthModeConfig::Basic | crate::config::AuthModeConfig::OAuth
-                ))
-        {
+        if args.auth.unwrap_or(config.defaults.auth_mode) == AuthModeConfig::Public {
             eprintln!("Error: --keep-alive requires Basic or external OAuth authentication");
             return exit_codes::CLI_USAGE;
         }
@@ -104,11 +98,12 @@ async fn handle_run(config: &Config, args: RunArgs) -> i32 {
                 .ok()
                 .map(|path| path.to_string_lossy().into_owned())
         }),
-        tunnel_mode: Some(
-            args.tunnel
-                .unwrap_or_else(|| if args.public { "quick" } else { "local" }.into()),
-        ),
-        hostname: args.hostname,
+        tunnel_mode: args.tunnel.unwrap_or(if args.public {
+            TunnelMode::Quick
+        } else {
+            TunnelMode::Local
+        }),
+        hostname: None,
         auth_mode: args.auth,
         oidc_issuer: args.oidc_issuer,
         scopes: args.scope,
@@ -117,7 +112,7 @@ async fn handle_run(config: &Config, args: RunArgs) -> i32 {
         hide_resources: args.hide_resources,
         hide_prompts: args.hide_prompts,
         env_vars,
-        probe_mode: args.probe,
+        probe_mode: Some(args.probe.unwrap_or(config.defaults.probe_mode)),
     }));
 
     match send_admin_request(config, &request) {
@@ -140,7 +135,9 @@ async fn handle_run(config: &Config, args: RunArgs) -> i32 {
                 }
                 if data["mount"]["tunnel_mode"] == "quick" {
                     warnings.push("Quick Tunnel is for testing/development only.".to_string());
-                    warnings.push("Quick Tunnel URLs are temporary and SSE is unavailable. Managed provisioning is not implemented.".to_string());
+                    warnings.push(
+                        "Quick Tunnel URLs are temporary and SSE is unavailable.".to_string(),
+                    );
                 }
                 crate::cli::output::print_mount_created(&data, &warnings);
             }

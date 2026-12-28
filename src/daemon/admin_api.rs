@@ -43,9 +43,9 @@ pub struct MountCreateRequest {
     pub program: String,
     pub args: Vec<String>,
     pub cwd: Option<String>,
-    pub tunnel_mode: Option<String>,
+    pub tunnel_mode: crate::config::TunnelMode,
     pub hostname: Option<String>,
-    pub auth_mode: Option<String>,
+    pub auth_mode: Option<AuthModeConfig>,
     pub oidc_issuer: Option<String>,
     pub scopes: Vec<String>,
     pub allow_tools: Vec<String>,
@@ -53,7 +53,7 @@ pub struct MountCreateRequest {
     pub hide_resources: bool,
     pub hide_prompts: bool,
     pub env_vars: Vec<(String, String)>,
-    pub probe_mode: Option<String>,
+    pub probe_mode: Option<crate::config::ProbeMode>,
 }
 
 /// Handle an admin RPC request.
@@ -76,34 +76,15 @@ pub async fn handle_admin_request(state: &Arc<AppState>, request: AdminRequest) 
 
 async fn handle_mount_create(state: &Arc<AppState>, req: MountCreateRequest) -> AdminResponse {
     let _registration = state.registration.lock().await;
-    let tunnel_mode = match req.tunnel_mode.as_deref() {
-        Some("managed") => crate::config::TunnelMode::Managed,
-        Some("quick") => crate::config::TunnelMode::Quick,
-        Some("local") => crate::config::TunnelMode::Local,
-        _ => crate::config::TunnelMode::Local,
-    };
-    if let Err(message) = crate::tunnel::validate_selection(tunnel_mode, req.hostname.as_deref()) {
-        return AdminResponse::Error { message, code: 2 };
-    }
-    let auth_mode = match req.auth_mode.as_deref() {
-        Some("public") => AuthModeConfig::Public,
-        Some("basic") => AuthModeConfig::Basic,
-        Some("inherit") => AuthModeConfig::Inherit,
-        Some("oauth") => AuthModeConfig::OAuth,
-        _ => state.config.defaults.auth_mode,
-    };
-    let probe_mode = match req.probe_mode.as_deref() {
-        Some("lazy") => crate::config::ProbeMode::Lazy,
-        Some("off") => crate::config::ProbeMode::Off,
-        _ => state.config.defaults.probe_mode,
-    };
-    if auth_mode == AuthModeConfig::Inherit {
+    let tunnel_mode = req.tunnel_mode;
+    // Accept null from old CLIs but never silently drop a hostname request.
+    if req.hostname.is_some() {
         return AdminResponse::Error {
-            message: "stdio auth cannot be inherited; choose basic, oauth or explicit public"
-                .into(),
+            message: "Use your own HTTPS proxy for a stable hostname".into(),
             code: 2,
         };
     }
+    let auth_mode = req.auth_mode.unwrap_or(state.config.defaults.auth_mode);
     if auth_mode == AuthModeConfig::OAuth && req.oidc_issuer.is_none() {
         return AdminResponse::Error { message: "built-in OAuth is disabled; supply --oidc-issuer for an external OAuth server with resource-bound tokens, PKCE and CIMD or safe DCR".into(), code: 2 };
     }
@@ -128,8 +109,6 @@ async fn handle_mount_create(state: &Arc<AppState>, req: MountCreateRequest) -> 
                 default_scopes: req.scopes.clone(),
                 per_tool_scopes: std::collections::HashMap::new(),
                 builtin: false,
-                builtin_user: None,
-                builtin_password: None,
             })
         } else {
             None
@@ -150,7 +129,6 @@ async fn handle_mount_create(state: &Arc<AppState>, req: MountCreateRequest) -> 
         },
         cwd: req.cwd,
         tunnel_mode,
-        hostname: req.hostname,
         auth_mode,
         basic_credentials: None,
         oauth_config,
@@ -178,7 +156,31 @@ async fn handle_mount_create(state: &Arc<AppState>, req: MountCreateRequest) -> 
         state.retained.register(record.id, false);
     }
 
-    if let Err(error) = state.ensure_listener(record.port).await {
+    let setup = async {
+        state.ensure_listener(record.port).await?;
+        let probe = crate::upstream::probe::probe_upstream(
+            &record.command,
+            record.cwd.as_deref(),
+            &record.env_vars,
+        )
+        .await;
+        if !probe.ok {
+            return Err(crate::error::McpTunnelError::UpstreamProbeFailed(
+                probe
+                    .error
+                    .unwrap_or_else(|| "server discovery failed".into()),
+            ));
+        }
+        state
+            .mount_registry
+            .set_probe_result(&record.slug, &probe)?;
+        if tunnel_mode == crate::config::TunnelMode::Quick {
+            state.ensure_public(record.port).await?;
+        }
+        Ok(())
+    }
+    .await;
+    if let Err(error) = setup {
         state.retained.reset(record.id, true).await;
         let _ = state.mount_registry.remove(&record.slug);
         let _ = state.prune_listeners().await;
@@ -186,47 +188,6 @@ async fn handle_mount_create(state: &Arc<AppState>, req: MountCreateRequest) -> 
             message: error.to_string(),
             code: error.exit_code(),
         };
-    }
-    // Run probe if eager
-    if probe_mode == crate::config::ProbeMode::Eager {
-        let probe = crate::upstream::probe::probe_upstream(
-            &record.command,
-            record.cwd.as_deref(),
-            &record.env_vars,
-        )
-        .await;
-
-        if !probe.ok {
-            // Clean up
-            state.retained.reset(record.id, true).await;
-            let _ = state.mount_registry.remove(&record.slug);
-            let _ = state.prune_listeners().await;
-            return AdminResponse::Error {
-                message: format!("Upstream probe failed: {}", probe.error.unwrap_or_default()),
-                code: crate::error::exit_codes::UPSTREAM_PROBE_FAILED,
-            };
-        }
-
-        let _ = state.mount_registry.set_probe_result(&record.slug, &probe);
-        let _ = state
-            .mount_registry
-            .set_status(&record.slug, MountStatus::Ready);
-    } else {
-        let _ = state
-            .mount_registry
-            .set_status(&record.slug, MountStatus::Ready);
-    }
-
-    if tunnel_mode == crate::config::TunnelMode::Quick {
-        if let Err(error) = state.ensure_public(record.port).await {
-            state.retained.reset(record.id, true).await;
-            let _ = state.mount_registry.remove(&record.slug);
-            let _ = state.prune_listeners().await;
-            return AdminResponse::Error {
-                message: error.to_string(),
-                code: error.exit_code(),
-            };
-        }
     }
     let url = state.connection_url(&record.slug).await;
     let public_url = if tunnel_mode == crate::config::TunnelMode::Quick {
@@ -341,7 +302,12 @@ async fn handle_mount_list(state: &Arc<AppState>) -> AdminResponse {
             let tools = m
                 .last_probe_result
                 .as_ref()
-                .map(|p| p.tools.len())
+                .map(|p| {
+                    p.tools
+                        .iter()
+                        .filter(|name| crate::policy::filter::is_tool_allowed(&m.policy, name))
+                        .count()
+                })
                 .unwrap_or(0);
             let url = state.connection_url(&m.slug).await;
 
@@ -566,7 +532,9 @@ async fn handle_doctor_run(state: &Arc<AppState>, slug: Option<&str>) -> AdminRe
                 match live {
                 Ok(probe) => {
                     checks.push(serde_json::json!({"check":"upstream_live","status":if probe.ok {"PASS"} else {"FAIL"},"detail":if probe.ok {"fresh stdio lifecycle/list probe succeeded"} else {probe.error.as_deref().unwrap_or("stdio probe failed; check executable path, cwd/env and clean JSON stdout")} }));
-                    let _ = state.mount_registry.set_probe_result(slug,&probe);
+                    if probe.ok && state.mount_registry.set_probe_result(slug, &probe).is_err() {
+                        checks.push(serde_json::json!({"check":"save_probe","status":"FAIL","detail":"Could not save server definitions"}));
+                    }
                 }
                 Err(_) => checks.push(serde_json::json!({"check":"upstream_live","status":"FAIL","detail":"stdio probe exceeded 45s; check startup, stdout protocol and advertised list methods"})),
             }
@@ -576,7 +544,7 @@ async fn handle_doctor_run(state: &Arc<AppState>, slug: Option<&str>) -> AdminRe
                 .iter()
                 .any(|line| line.contains("status=4") || line.contains("status=5"))
             {
-                checks.push(serde_json::json!({"check":"recent_http_errors","status":"WARN","detail":"Recent HTTP errors: 400=metadata/header/body mismatch; 401=missing/invalid credential or exact OAuth audience; 403=Origin/scopes/policy; 404=mount/session or unsupported method; 405=unsupported GET/DELETE; 406=Accept; 415=Content-Type; 429=concurrency; 503=disabled auth/managed backend. See docs/CLIENT_COMPATIBILITY.md."}));
+                checks.push(serde_json::json!({"check":"recent_http_errors","status":"WARN","detail":"Recent HTTP errors: 400=metadata/header/body mismatch; 401=missing/invalid credential or exact OAuth audience; 403=Origin/scopes/policy; 404=mount/session or unsupported method; 405=unsupported GET/DELETE; 406=Accept; 415=Content-Type; 429=concurrency; 503=unavailable server definitions or authentication. See docs/CLIENT_COMPATIBILITY.md."}));
             }
             // Check upstream probe
             match &mount.last_probe_result {
