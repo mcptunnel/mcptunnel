@@ -1,6 +1,6 @@
 # Engineering report
 
-See [current client evidence](CLIENT_COMPATIBILITY.md) and [release notes](releases/v0.5.1.md). The [2026-10-22 audit](PUBLIC_READINESS.md) and the file lists below describe earlier versions. Version 0.5.1 removes the managed stub and generated matrix.
+See [current client evidence](CLIENT_COMPATIBILITY.md) and [release notes](releases/v0.5.2.md). The [2026-10-22 audit](PUBLIC_READINESS.md) and the file lists below describe earlier versions. The 0.5 series removes the managed stub and generated matrix.
 
 ## Pre-public documentation check — 2026-10-22
 

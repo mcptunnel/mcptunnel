@@ -44,7 +44,9 @@ try {
     if ($Lines.Count -ne 1) { throw 'Missing or ambiguous archive checksum.' }
     $Expected = $Lines[0].Substring(0, 64)
     if ((Get-Sha256 $Archive) -ne $Expected) { throw 'Archive checksum mismatch; nothing installed.' }
-    Expand-Archive -LiteralPath $Archive -DestinationPath $TempDir
+    # Windows PowerShell can load an Expand-Archive that requires a newer .NET overload.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($Archive, $TempDir)
     $Binary = Join-Path $TempDir "$Name\mcptunnel.exe"
     if (!(Test-Path -LiteralPath $Binary -PathType Leaf)) { throw 'Release archive is missing mcptunnel.exe.' }
     $Reported = & $Binary --version
